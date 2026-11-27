@@ -125,6 +125,22 @@ describe('MapScreen (mapa OSM/Leaflet)', () => {
     });
   });
 
+  it('reserva a área da navbar flutuante no rodapé do sheet', async () => {
+    const { r } = await render();
+    const sheet = flat(byID(r, 'mapa-sheet').props.style);
+    // 64 de altura + 16 de respiro do pill + folga.
+    expect(Number(sheet.paddingBottom)).toBeGreaterThanOrEqual(80);
+
+    receive(r, JSON.stringify({ type: 'select-place', cnpj: '1' }));
+    const styleProp = byID(r, 'mapa-preview-abrir').props.style;
+    const open = flat(
+      typeof styleProp === 'function'
+        ? styleProp({ pressed: false })
+        : styleProp,
+    );
+    expect(Number(open.minHeight)).toBeGreaterThanOrEqual(44);
+  });
+
   it('injeta os pins da API no mapa, sem embutir no HTML', async () => {
     const { r } = await render();
     for (const pin of pins) expect(lastSetPins()).toContain(pin.id);
@@ -223,6 +239,16 @@ describe('MapScreen (mapa OSM/Leaflet)', () => {
     expect(selectedCalls().some((js) => js.includes('"1"'))).toBe(true);
 
     act(() => byID(r, 'mapa-preview-abrir').props.onPress());
+    expect(onOpenRestaurant).toHaveBeenCalledWith('1');
+  });
+
+  it('tocar de novo no pin selecionado abre a página do restaurante', async () => {
+    const { r, onOpenRestaurant } = await render();
+
+    receive(r, JSON.stringify({ type: 'select-place', cnpj: '1' }));
+    expect(onOpenRestaurant).not.toHaveBeenCalled();
+
+    receive(r, JSON.stringify({ type: 'select-place', cnpj: '1' }));
     expect(onOpenRestaurant).toHaveBeenCalledWith('1');
   });
 

@@ -64,6 +64,11 @@ const BBOX_DEBOUNCE_MS = 700;
 // limite ainda se comportam normalmente.
 const MAX_BBOX_SPAN_DEG = 0.25;
 
+// A navbar é um pill absoluto (64 de altura + 16 de respiro). O sheet
+// precisa reservar esse espaço para o botão principal não ficar atrás
+// dela — o mapa continua visível atrás do pill.
+const NAVBAR_CLEARANCE = 88;
+
 function isBbox(value: unknown): value is Bbox {
   if (typeof value !== 'object' || value === null) return false;
   const b = value as Record<string, unknown>;
@@ -288,6 +293,13 @@ export function MapScreen({
       try {
         const data = JSON.parse(event.nativeEvent.data) as MapMessage;
         if (data.type === 'select-place' && typeof data.cnpj === 'string') {
+          // Segundo toque no pin já selecionado abre a página; o
+          // primeiro só mostra o preview.
+          if (selected?.id === data.cnpj) {
+            if (selected.hit) onOpenRestaurant(selected.id, selected.hit);
+            else onOpenRestaurant(selected.id);
+            return;
+          }
           const pin = pins.find((p) => p.id === data.cnpj);
           if (!pin) return;
           setSelected({
@@ -311,7 +323,7 @@ export function MapScreen({
         // Mensagem de terceiros/HTML inválido: não derruba o mapa.
       }
     },
-    [pins, highlight],
+    [pins, selected, highlight, onOpenRestaurant],
   );
 
   // Links de atribuição (OSM/CARTO) não devem substituir o mapa dentro
@@ -473,57 +485,69 @@ export function MapScreen({
 
         {selected ? (
           <View testID="mapa-preview" style={s.preview}>
-            <View
-              style={[
-                s.previewCover,
-                {
-                  backgroundColor:
-                    selected.nota != null
-                      ? pinColor(selected.nota)
-                      : palette.berinjela,
-                },
-              ]}
-            >
-              <Text style={s.previewNote}>
-                {selected.nota != null ? selected.nota.toFixed(1) : '—'}
-              </Text>
-            </View>
-            <View style={s.previewBody}>
-              <Text
-                testID="mapa-preview-nome"
-                style={[s.previewName, { color: t.ink }]}
-                numberOfLines={1}
+            <View style={s.previewTop}>
+              <View
+                style={[
+                  s.previewCover,
+                  {
+                    backgroundColor:
+                      selected.nota != null
+                        ? pinColor(selected.nota)
+                        : palette.berinjela,
+                  },
+                ]}
               >
-                {selected.nome}
-              </Text>
-              <Text style={[s.previewMeta, { color: t.sub }]} numberOfLines={1}>
-                {[selected.categoria, selected.bairro ?? selected.endereco]
-                  .filter(Boolean)
-                  .join(' · ') || 'posição aproximada'}
-              </Text>
-              <View style={s.previewActions}>
-                <Pressable
-                  testID="mapa-preview-abrir"
-                  onPress={openSelected}
-                  hitSlop={8}
-                  accessibilityRole="button"
-                  accessibilityLabel={`abrir ${selected.nome}`}
-                  style={[s.previewOpen, { backgroundColor: t.ink }]}
-                >
-                  <Text style={[s.previewOpenText, { color: t.bg }]}>
-                    abrir
-                  </Text>
-                </Pressable>
-                <Pressable
-                  testID="mapa-preview-fechar"
-                  onPress={closeSelected}
-                  hitSlop={8}
-                  accessibilityRole="button"
-                  accessibilityLabel="fechar preview"
-                >
-                  <Text style={[s.previewClose, { color: t.sub }]}>fechar</Text>
-                </Pressable>
+                <Text style={s.previewNote}>
+                  {selected.nota != null ? selected.nota.toFixed(1) : '—'}
+                </Text>
               </View>
+              <View style={s.previewInfo}>
+                <Text
+                  style={[s.previewMeta, { color: t.sub }]}
+                  numberOfLines={1}
+                >
+                  {[selected.categoria, selected.bairro ?? selected.endereco]
+                    .filter(Boolean)
+                    .join(' · ') || 'posição aproximada'}
+                </Text>
+                <Text
+                  testID="mapa-preview-nome"
+                  style={[s.previewName, { color: t.ink }]}
+                  numberOfLines={2}
+                >
+                  {selected.nome}
+                </Text>
+                <Text style={[s.previewHint, { color: t.sub }]}>
+                  toque no pin de novo para abrir
+                </Text>
+              </View>
+            </View>
+            <View style={s.previewActions}>
+              <Pressable
+                testID="mapa-preview-abrir"
+                onPress={openSelected}
+                accessibilityRole="button"
+                accessibilityLabel={`abrir ${selected.nome}`}
+                style={({ pressed }) => [
+                  s.previewOpen,
+                  { backgroundColor: t.ink },
+                  pressed && s.previewOpenPressed,
+                ]}
+              >
+                <Text style={[s.previewOpenText, { color: t.bg }]}>
+                  abrir restaurante
+                </Text>
+              </Pressable>
+              <Pressable
+                testID="mapa-preview-fechar"
+                onPress={closeSelected}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="fechar preview"
+                style={s.previewCloseHit}
+              >
+                <Text style={[s.previewClose, { color: t.sub }]}>fechar</Text>
+              </Pressable>
             </View>
           </View>
         ) : places.length === 0 && status === 'idle' ? (
@@ -605,7 +629,9 @@ const s = StyleSheet.create({
     borderTopRightRadius: 20,
     borderTopWidth: StyleSheet.hairlineWidth,
     paddingTop: spacing.interno,
-    paddingBottom: spacing.padrao,
+    // Reserva o pill da navbar: sem isso o rodapé do sheet (e o botão
+    // "abrir restaurante") fica coberto por ela.
+    paddingBottom: NAVBAR_CLEARANCE,
     shadowColor: palette.berinjela,
     shadowOpacity: 0.18,
     shadowRadius: 18,
@@ -669,10 +695,13 @@ const s = StyleSheet.create({
   },
   cardMeta: { fontSize: type.caption, marginTop: 1 },
   preview: {
-    flexDirection: 'row',
-    gap: spacing.interno,
     paddingHorizontal: spacing.padrao,
-    paddingBottom: spacing.interno,
+    paddingTop: spacing.micro,
+  },
+  previewTop: {
+    flexDirection: 'row',
+    gap: spacing.medio,
+    alignItems: 'stretch',
   },
   previewCover: {
     width: 84,
@@ -691,24 +720,34 @@ const s = StyleSheet.create({
     paddingHorizontal: spacing.micro,
     paddingVertical: 1,
   },
-  previewBody: { flex: 1, justifyContent: 'space-between' },
-  previewName: { fontFamily: fonts.display700, fontSize: 15 },
-  previewMeta: { fontSize: type.caption, marginTop: 1 },
+  previewInfo: { flex: 1, justifyContent: 'center', gap: 2 },
+  previewName: { fontFamily: fonts.display700, fontSize: 18, lineHeight: 21 },
+  previewMeta: { fontSize: type.caption },
+  previewHint: { fontSize: 10.5 },
   previewActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.interno,
-    marginTop: spacing.interno,
+    gap: spacing.medio,
+    marginTop: spacing.medio,
   },
   previewOpen: {
+    flex: 1,
+    minHeight: 44,
     borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
     paddingHorizontal: spacing.padrao,
-    paddingVertical: spacing.micro,
   },
+  previewOpenPressed: { opacity: 0.88 },
   previewOpenText: {
     fontFamily: fonts.corpo600,
     fontWeight: '600',
-    fontSize: 11.5,
+    fontSize: 13,
+  },
+  previewCloseHit: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.interno,
   },
   previewClose: { fontSize: type.small },
   retry: {
