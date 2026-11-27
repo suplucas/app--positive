@@ -188,14 +188,16 @@ describe('PostDetailScreen (spec 8.4 — visita expandida)', () => {
     act(() => {
       like.props.onPress();
     });
-    expect(like.findByType(Heart).props.fill).toBe(palette.lambeLambe);
+    // heart sem fill (sempre outline)
+    expect(like.findByType(Heart).props.fill).toBeUndefined();
     expect(allText(r)).toContain('129');
     expect(allText(r)).toContain('2');
     const save = r.root.findByProps({ testID: 'salvar-post-mock-1' });
     act(() => {
       save.props.onPress();
     });
-    expect(save.findByType(Bookmark).props.fill).toBe(palette.mostarda);
+    // bookmark sem fill (sempre outline)
+    expect(save.findByType(Bookmark).props.fill).toBeUndefined();
   });
 
   it('comentários renderizam com tempo', async () => {
@@ -219,47 +221,35 @@ describe('PostDetailScreen (spec 8.4 — visita expandida)', () => {
     });
     expect(addComment).toHaveBeenCalledWith('mock-1', 'mogli', 'top');
     expect(
-      String(
-        r.root.findByProps({ testID: 'comentario-novo' }).props.value,
-      ),
+      String(r.root.findByProps({ testID: 'comentario-novo' }).props.value),
     ).toBe('');
     // comentário novo aparece na lista
     expect(allText(r)).toContain('@mogli');
   });
 
   it('erro de envio: copy de produto', async () => {
-    vi.mocked(addComment).mockRejectedValueOnce(
-      new Error('POST failed: 500'),
-    );
+    vi.mocked(addComment).mockRejectedValueOnce(new Error('POST failed: 500'));
     const { r } = await render();
     act(() => {
-      r.root.findByProps({ testID: 'comentario-novo' }).props.onChangeText(
-        'top',
-      );
+      r.root
+        .findByProps({ testID: 'comentario-novo' })
+        .props.onChangeText('top');
     });
     await act(async () => {
       r.root.findByProps({ testID: 'comentar' }).props.onPress();
     });
-    expect(allText(r)).toContain(
-      'Não consegui comentar agora. Tente de novo.',
-    );
+    expect(allText(r)).toContain('Não consegui comentar agora. Tente de novo.');
     // draft não se perde
     expect(
-      String(
-        r.root.findByProps({ testID: 'comentario-novo' }).props.value,
-      ),
+      String(r.root.findByProps({ testID: 'comentario-novo' }).props.value),
     ).toBe('top');
   });
 
   it('erro de envio usa cor lambeLambe', async () => {
-    vi.mocked(addComment).mockRejectedValueOnce(
-      new Error('POST failed: 500'),
-    );
+    vi.mocked(addComment).mockRejectedValueOnce(new Error('POST failed: 500'));
     const { r } = await render();
     act(() => {
-      r.root.findByProps({ testID: 'comentario-novo' }).props.onChangeText(
-        'x',
-      );
+      r.root.findByProps({ testID: 'comentario-novo' }).props.onChangeText('x');
     });
     await act(async () => {
       r.root.findByProps({ testID: 'comentar' }).props.onPress();

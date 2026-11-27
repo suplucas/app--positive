@@ -63,8 +63,7 @@ export function PostDetailScreen({
   const { width: winW } = useWindowDimensions();
 
   const handle = review.author?.handle ?? review.userId;
-  const nome =
-    review.restaurant?.name ?? restaurantName(review.restaurantId);
+  const nome = review.restaurant?.name ?? restaurantName(review.restaurantId);
   const loc = review.restaurant?.location ?? null;
   const avatarBg = avatarColor(review.userId);
   const initial = handle.charAt(0).toUpperCase();
@@ -135,9 +134,7 @@ export function PostDetailScreen({
             {nome ? (
               <Text style={[s.place, { color: t.sub }]} numberOfLines={1}>
                 <Text style={[s.placeBold, { color: t.ink }]}>{nome}</Text>
-                {loc ? (
-                  <Text style={s.placeLoc}>{` · ${loc}`}</Text>
-                ) : null}
+                {loc ? <Text style={s.placeLoc}>{` · ${loc}`}</Text> : null}
               </Text>
             ) : null}
           </View>
@@ -215,11 +212,7 @@ export function PostDetailScreen({
             accessibilityState={{ selected: liked }}
             style={s.actionItem}
           >
-            <Heart
-              size={20}
-              color={liked ? palette.lambeLambe : t.sub}
-              fill={liked ? palette.lambeLambe : undefined}
-            />
+            <Heart size={20} color={liked ? palette.lambeLambe : t.sub} />
             <Text style={[s.actionCount, { color: t.sub }]}>
               {review.likes + (liked ? 1 : 0)}
             </Text>
@@ -239,11 +232,7 @@ export function PostDetailScreen({
             accessibilityState={{ selected: saved }}
             style={s.saveBtn}
           >
-            <Bookmark
-              size={20}
-              color={saved ? palette.mostarda : t.sub}
-              fill={saved ? palette.mostarda : undefined}
-            />
+            <Bookmark size={20} color={saved ? palette.mostarda : t.sub} />
           </Pressable>
         </View>
 
@@ -262,7 +251,10 @@ export function PostDetailScreen({
             style={[s.comment, { borderBottomColor: t.line }]}
           >
             <View
-              style={[s.commentAvatar, { backgroundColor: avatarColor(c.userId) }]}
+              style={[
+                s.commentAvatar,
+                { backgroundColor: avatarColor(c.userId) },
+              ]}
             >
               <Text style={s.commentInitial}>
                 {c.userId.charAt(0).toUpperCase()}
@@ -438,7 +430,8 @@ const s = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
   },
-  actionCount: { fontSize: type.body },  saveBtn: { marginLeft: 'auto' },
+  actionCount: { fontSize: type.body },
+  saveBtn: { marginLeft: 'auto' },
   /* comentários */
   ctitle: {
     fontFamily: fonts.display700,

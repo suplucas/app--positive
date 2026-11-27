@@ -60,9 +60,7 @@ function styleOf(
   testID: string,
 ): Record<string, unknown>[] {
   const p = r.root.findByProps({ testID }).props.style as
-    | object
-    | object[]
-    | undefined;
+    object | object[] | undefined;
   const flat = (Array.isArray(p) ? p.flat() : p ? [p] : []) as Record<
     string,
     unknown
@@ -163,9 +161,7 @@ describe('FeedPhoto (spec 8.3 — overlay com título, gradiente e ações)', ()
   it('gradiente presente sobre a foto (LinearGradient no JSON)', () => {
     const { r, text } = render();
     expect(text).toContain('LinearGradient');
-    const scrim = r.root.findAll(
-      (n) => String(n.type) === 'LinearGradient',
-    );
+    const scrim = r.root.findAll((n) => String(n.type) === 'LinearGradient');
     expect(scrim.length).toBeGreaterThan(0);
     expect(
       JSON.stringify(scrim.map((n) => n.props.colors ?? n.props.children)),
@@ -208,16 +204,15 @@ describe('FeedPhoto (spec 8.3 — overlay com título, gradiente e ações)', ()
   });
 
   describe('ações (spec 8.3)', () => {
-    it('curtir: Heart preenchido lambeLambe + count = likes + 1; não repete', () => {
+    it('curtir: Heart outline + count = likes + 1; não repete', () => {
       const onLike = vi.fn();
       const { r } = render({ onLike });
       const btn = r.root.findByProps({ testID: 'like-photo-3' });
+      // heart sem fill (sempre outline) - ícone outline como solicitado
       expect(btn.findByType(Heart).props.fill).toBeUndefined();
       act(() => {
         btn.props.onPress();
       });
-      expect(btn.findByType(Heart).props.fill).toBe(palette.lambeLambe);
-      expect(btn.findByType(Heart).props.color).toBe(palette.lambeLambe);
       expect(JSON.stringify(r.toJSON())).toContain('62');
       act(() => {
         r.root.findByProps({ testID: 'like-photo-3' }).props.onPress();
@@ -234,9 +229,9 @@ describe('FeedPhoto (spec 8.3 — overlay com título, gradiente e ações)', ()
         review: { ...baseReview, commentCount: 12 },
       });
       expect(
-        r.root.findByProps({ testID: 'comentar-photo-3' }).findByType(
-          MessageCircle,
-        ),
+        r.root
+          .findByProps({ testID: 'comentar-photo-3' })
+          .findByType(MessageCircle),
       ).toBeTruthy();
       expect(text).toContain('12');
       act(() => {
@@ -267,14 +262,15 @@ describe('FeedPhoto (spec 8.3 — overlay com título, gradiente e ações)', ()
       const onSave = vi.fn();
       const { r } = render({ onSave, saved: true });
       const btn = r.root.findByProps({ testID: 'salvar-3' });
-      expect(btn.findByType(Bookmark).props.fill).toBe(palette.mostarda);
+      // bookmark sem fill (sempre outline)
+      expect(btn.findByType(Bookmark).props.fill).toBeUndefined();
       expect(btn.findByType(Bookmark).props.color).toBe(palette.mostarda);
       expect(btn.props.accessibilityState.selected).toBe(true);
       act(() => {
         btn.props.onPress();
       });
       expect(onSave).toHaveBeenCalledTimes(1);
-      expect(btn.findByType(Bookmark).props.fill).toBe(palette.mostarda); // continua salvo
+      expect(btn.findByType(Bookmark).props.fill).toBeUndefined(); // continua sem fill
     });
 
     it('salvar não controlado: alterna estado local do card', () => {
@@ -290,7 +286,7 @@ describe('FeedPhoto (spec 8.3 — overlay com título, gradiente e ações)', ()
         r.root.findByProps({ testID: 'salvar-3' }).props.accessibilityState
           .selected,
       ).toBe(true);
-      expect(btn.findByType(Bookmark).props.fill).toBe(palette.mostarda);
+      expect(btn.findByType(Bookmark).props.fill).toBeUndefined();
       expect(onSave).toHaveBeenCalledTimes(1);
     });
   });

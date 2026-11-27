@@ -43,8 +43,7 @@ function readMoreBodies(r: ReactTestRenderer) {
 
 function cardStyle(r: ReactTestRenderer): Record<string, unknown>[] {
   const p = r.root.findByProps({ testID: 'quote-7' }).props.style as
-    | object
-    | object[];
+    object | object[];
   const flat = (Array.isArray(p) ? p.flat() : [p]) as Record<string, unknown>[];
   return flat.filter((s) => s && typeof s === 'object');
 }
@@ -53,9 +52,9 @@ describe('FeedQuote (spec 8.3 — card colorido com título grande)', () => {
   it('mantém testID quote-{id} e dispara onPress', () => {
     const onPress = vi.fn();
     const { r } = render({ onPress });
-    expect(
-      r.root.findAllByProps({ testID: 'quote-7' }).length,
-    ).toBeGreaterThan(0);
+    expect(r.root.findAllByProps({ testID: 'quote-7' }).length).toBeGreaterThan(
+      0,
+    );
     act(() => {
       r.root.findByProps({ testID: 'quote-7' }).props.onPress();
     });
@@ -65,16 +64,14 @@ describe('FeedQuote (spec 8.3 — card colorido com título grande)', () => {
   it('card do tone: fundo mostarda, raio 16, margem 12/16, sem borda, marginBottom 24', () => {
     const { r } = render();
     const styles = cardStyle(r);
-    expect(
-      styles.some((s) => s.backgroundColor === palette.mostarda),
-    ).toBe(true);
+    expect(styles.some((s) => s.backgroundColor === palette.mostarda)).toBe(
+      true,
+    );
     expect(styles.some((s) => s.borderRadius === 16)).toBe(true);
     expect(styles.some((s) => s.marginHorizontal === 16)).toBe(true);
     expect(styles.some((s) => s.marginTop === 12)).toBe(true);
     expect(styles.some((s) => s.marginBottom === 24)).toBe(true);
-    expect(
-      styles.some((s) => s.borderBottomWidth != null),
-    ).toBe(false);
+    expect(styles.some((s) => s.borderBottomWidth != null)).toBe(false);
   });
 
   it('tone lambeLambe muda o fundo do card', () => {
@@ -103,7 +100,9 @@ describe('FeedQuote (spec 8.3 — card colorido com título grande)', () => {
     expect(stars.length).toBeGreaterThan(0);
     expect(
       stars.some(
-        (n) => n.props.color === palette.berinjela && n.props.fill === palette.berinjela,
+        (n) =>
+          n.props.color === palette.berinjela &&
+          n.props.fill === palette.berinjela,
       ),
     ).toBe(true);
   });
@@ -119,9 +118,12 @@ describe('FeedQuote (spec 8.3 — card colorido com título grande)', () => {
       const title = r.root
         .findAllByType(Text)
         .find((n) => String(n.props.children) === 'Pastel de feira')!;
-      const style = [title.props.style].flat().find(
-        (s) => s && typeof s === 'object' && 'fontSize' in s,
-      ) as { fontSize: number; lineHeight: number };
+      const style = [title.props.style]
+        .flat()
+        .find((s) => s && typeof s === 'object' && 'fontSize' in s) as {
+        fontSize: number;
+        lineHeight: number;
+      };
       expect(style.fontSize).toBe(22);
       expect(style.lineHeight).toBe(28);
     });
@@ -149,15 +151,16 @@ describe('FeedQuote (spec 8.3 — card colorido com título grande)', () => {
   });
 
   describe('ações na cor do ink', () => {
-    it('curtir: Heart preenchido ink + count = likes + 1; não repete', () => {
+    it('curtir: Heart outline ink + count = likes + 1; não repete', () => {
       const onLike = vi.fn();
       const { r } = render({ onLike });
       const btn = r.root.findByProps({ testID: 'like-quote-7' });
+      // heart sem fill (sempre outline)
       expect(btn.findByType(Heart).props.fill).toBeUndefined();
+      expect(btn.findByType(Heart).props.color).toBe(palette.berinjela);
       act(() => {
         btn.props.onPress();
       });
-      expect(btn.findByType(Heart).props.fill).toBe(palette.berinjela);
       expect(JSON.stringify(r.toJSON())).toContain('13');
       act(() => {
         r.root.findByProps({ testID: 'like-quote-7' }).props.onPress();
@@ -173,9 +176,9 @@ describe('FeedQuote (spec 8.3 — card colorido com título grande)', () => {
         review: { ...baseReview, commentCount: 5 },
       });
       expect(
-        r.root.findByProps({ testID: 'comentar-quote-7' }).findByType(
-          MessageCircle,
-        ),
+        r.root
+          .findByProps({ testID: 'comentar-quote-7' })
+          .findByType(MessageCircle),
       ).toBeTruthy();
       expect(text).toContain('5');
       act(() => {

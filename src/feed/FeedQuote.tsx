@@ -52,12 +52,9 @@ export function FeedQuote({
   const bg = TONE_BG[tone];
   const ink = TONE_INK[tone];
   const handle = review.author?.handle ?? review.userId;
-  const nome =
-    review.restaurant?.name ?? restaurantName(review.restaurantId);
+  const nome = review.restaurant?.name ?? restaurantName(review.restaurantId);
   const avatarBg =
-    tone === 'mostarda'
-      ? 'rgba(36,26,34,0.25)'
-      : 'rgba(255,255,255,0.25)';
+    tone === 'mostarda' ? 'rgba(36,26,34,0.25)' : 'rgba(255,255,255,0.25)';
   const initial = handle.charAt(0).toUpperCase();
   const [liked, setLiked] = useState(false);
   const [savedLocal, setSavedLocal] = useState(false);
@@ -128,7 +125,7 @@ export function FeedQuote({
             accessibilityState={{ selected: liked }}
             style={s.actionItem}
           >
-            <Heart size={16} color={ink} opacity={0.85} fill={liked ? ink : undefined} />
+            <Heart size={16} color={ink} opacity={0.85} />
             <Text style={[s.actionText, { color: ink }]}>
               {review.likes + (liked ? 1 : 0)}
             </Text>
@@ -157,7 +154,7 @@ export function FeedQuote({
             accessibilityState={{ selected: isSaved }}
             style={s.actionItem}
           >
-            <Bookmark size={16} color={ink} opacity={0.85} fill={isSaved ? ink : undefined} />
+            <Bookmark size={16} color={ink} opacity={0.85} />
           </Pressable>
           <Text style={[s.time, { color: ink }]}>
             {formatRelativeLong(review.createdAt)}

@@ -55,8 +55,7 @@ export function FeedPhoto({
   const multi = photos.length > 1;
   const photoH = Math.round(winW * (5 / 4));
   const handle = review.author?.handle ?? review.userId;
-  const nome =
-    review.restaurant?.name ?? restaurantName(review.restaurantId);
+  const nome = review.restaurant?.name ?? restaurantName(review.restaurantId);
   const loc = review.restaurant?.location ?? null;
   const avatarBg = avatarColor(review.userId);
   const initial = handle.charAt(0).toUpperCase();
@@ -139,9 +138,7 @@ export function FeedPhoto({
           {nome ? (
             <Text style={[s.place, { color: t.sub }]} numberOfLines={1}>
               <Text style={[s.placeBold, { color: t.ink }]}>{nome}</Text>
-              {loc ? (
-                <Text style={s.placeLoc}>{` · ${loc}`}</Text>
-              ) : null}
+              {loc ? <Text style={s.placeLoc}>{` · ${loc}`}</Text> : null}
             </Text>
           ) : null}
         </View>
@@ -199,11 +196,7 @@ export function FeedPhoto({
           accessibilityState={{ selected: liked }}
           style={s.actionItem}
         >
-          <Heart
-            size={20}
-            color={liked ? palette.lambeLambe : t.sub}
-            fill={liked ? palette.lambeLambe : undefined}
-          />
+          <Heart size={20} color={liked ? palette.lambeLambe : t.sub} />
           <Text style={[s.actionCount, { color: t.sub }]}>
             {review.likes + (liked ? 1 : 0)}
           </Text>
@@ -232,11 +225,7 @@ export function FeedPhoto({
           accessibilityState={{ selected: isSaved }}
           style={s.saveBtn}
         >
-          <Bookmark
-            size={20}
-            color={isSaved ? palette.mostarda : t.sub}
-            fill={isSaved ? palette.mostarda : undefined}
-          />
+          <Bookmark size={20} color={isSaved ? palette.mostarda : t.sub} />
         </Pressable>
       </View>
 
