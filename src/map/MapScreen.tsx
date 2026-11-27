@@ -39,6 +39,21 @@ import type { PlaceHit } from '../api/types';
 // leitores de tela).
 type MapMessage = { type?: unknown; cnpj?: unknown; bbox?: unknown };
 
+// O preview unifica pin (dados do /places) e resultado da busca (hit).
+// `hit` só existe na busca e vira fallback do RestaurantScreen para POIs
+// OSM que ainda não foram persistidos no catálogo.
+type SelectedPlace = {
+  id: string;
+  nome: string;
+  nota: number | null;
+  bairro: string | null;
+  categoria: string | null;
+  endereco: string | null;
+  lat: number | null;
+  lng: number | null;
+  hit?: PlaceHit;
+};
+
 // Acompanha o mapa: o WebView emite `bounds` a cada `moveend`; a bbox
 // só vira requisição depois do usuário parar de arrastar (debounce).
 const BBOX_DEBOUNCE_MS = 700;
@@ -80,7 +95,7 @@ export function MapScreen({
   onOpenRestaurant,
   onBack,
 }: {
-  onOpenRestaurant: (cnpj: string) => void;
+  onOpenRestaurant: (cnpj: string, place?: PlaceHit) => void;
   onBack?: () => void;
 }) {
   const t = useTheme();
@@ -92,6 +107,7 @@ export function MapScreen({
   const [searchStatus, setSearchStatus] = useState<
     'idle' | 'loading' | 'error'
   >('idle');
+  const [selected, setSelected] = useState<SelectedPlace | null>(null);
 
   // A fonte do WebView é estável (não embute os lugares): os pins são
   // injetados via `window.setPins`, então uma nova resposta de /places
@@ -111,6 +127,42 @@ export function MapScreen({
     const id = setTimeout(() => setBbox(pendingBbox), BBOX_DEBOUNCE_MS);
     return () => clearTimeout(id);
   }, [pendingBbox]);
+
+  // Se a busca for escolhida antes do Leaflet carregar, guarda o foco
+  // para injetar no onLoadEnd.
+  const pendingFocusRef = useRef<{
+    lat: number;
+    lng: number;
+    id: string;
+  } | null>(null);
+
+  const sendFocus = useCallback(
+    (focus: { lat: number; lng: number; id: string }) => {
+      webRef.current?.injectJavaScript(
+        `window.flyTo && window.flyTo(${focus.lat}, ${focus.lng}, 16); window.setSelected && window.setSelected(${jsonForScript(focus.id)}); true;`,
+      );
+    },
+    [],
+  );
+
+  const highlight = useCallback((id: string | null) => {
+    webRef.current?.injectJavaScript(
+      `window.setSelected && window.setSelected(${jsonForScript(id)}); true;`,
+    );
+  }, []);
+
+  const focusOnMap = useCallback(
+    (place: SelectedPlace) => {
+      if (place.lat == null || place.lng == null) return;
+      const focus = { lat: place.lat, lng: place.lng, id: place.id };
+      if (!loadedRef.current) {
+        pendingFocusRef.current = focus;
+        return;
+      }
+      sendFocus(focus);
+    },
+    [sendFocus],
+  );
 
   const handleSearch = async (q: string) => {
     if (!q.trim()) {
@@ -133,20 +185,46 @@ export function MapScreen({
     setSearchQuery('');
     setSearchResults([]);
     setSearchStatus('idle');
-    // Se o hit tem coordenadas, centraliza o mapa nele
-    if (hit.lat != null && hit.lng != null) {
-      setBbox({
-        minLng: hit.lng - 0.01,
-        minLat: hit.lat - 0.01,
-        maxLng: hit.lng + 0.01,
-        maxLat: hit.lat + 0.01,
-      });
+    const place: SelectedPlace = {
+      id: hit.id,
+      nome: hit.nome,
+      nota: hit.nota ?? null,
+      bairro: hit.bairro ?? null,
+      categoria: hit.categoria,
+      endereco: hit.endereco,
+      lat: hit.lat,
+      lng: hit.lng,
+      hit,
+    };
+
+    // Sem coordenada não há como voar nem mostrar o pin. Restaurante
+    // local abre direto (comportamento antigo); OSM fica no preview,
+    // que usa o próprio hit como fallback.
+    if (hit.lat == null || hit.lng == null) {
+      if (hit.source === 'local') onOpenRestaurant(hit.id);
+      else setSelected(place);
+      return;
     }
-    // Se é resultado OSM (sem CNPJ), usa onOpenPlace... mas MapScreen só
-    // tem onOpenRestaurant. Para resultados locais (com CNPJ), abre direto.
-    if (hit.source === 'local' && hit.id) {
-      onOpenRestaurant(hit.id);
-    }
+
+    setSelected(place);
+    setBbox({
+      minLng: hit.lng - 0.01,
+      minLat: hit.lat - 0.01,
+      maxLng: hit.lng + 0.01,
+      maxLat: hit.lat + 0.01,
+    });
+    focusOnMap(place);
+  };
+
+  const openSelected = () => {
+    if (!selected) return;
+    if (selected.hit) onOpenRestaurant(selected.id, selected.hit);
+    else onOpenRestaurant(selected.id);
+  };
+
+  const closeSelected = () => {
+    setSelected(null);
+    highlight(null);
   };
 
   const places = useMemo<MapPlace[]>(() => {
@@ -182,7 +260,7 @@ export function MapScreen({
       const wv = webRef.current;
       if (!wv) return;
       wv.injectJavaScript(
-        `window.setPins && window.setPins(${jsonForScript(list)}); true;`,
+        `window.setPins && window.setPins(${jsonForScript(list)}); window.setSelected && window.setSelected(${jsonForScript(selected?.id ?? null)}); true;`,
       );
       if (fit && loadedRef.current && !hasFitRef.current && list.length > 0) {
         hasFitRef.current = true;
@@ -191,7 +269,7 @@ export function MapScreen({
         );
       }
     },
-    [places],
+    [places, selected?.id],
   );
 
   // Novo documento (tema/tiles): o mapa recarrega, então o fit inicial
@@ -209,8 +287,20 @@ export function MapScreen({
     (event: WebViewMessageEvent) => {
       try {
         const data = JSON.parse(event.nativeEvent.data) as MapMessage;
-        if (data.type === 'open-restaurant' && typeof data.cnpj === 'string') {
-          onOpenRestaurant(data.cnpj);
+        if (data.type === 'select-place' && typeof data.cnpj === 'string') {
+          const pin = pins.find((p) => p.id === data.cnpj);
+          if (!pin) return;
+          setSelected({
+            id: pin.id,
+            nome: pin.nome,
+            nota: pin.nota,
+            bairro: pin.bairro ?? null,
+            categoria: null,
+            endereco: null,
+            lat: pin.lat,
+            lng: pin.lng,
+          });
+          highlight(pin.id);
         } else if (data.type === 'bounds' && isBbox(data.bbox)) {
           // Zoom-out grande: mantém a bbox atual (e os pins) em vez de
           // disparar uma requisição que a API rejeitaria.
@@ -221,7 +311,7 @@ export function MapScreen({
         // Mensagem de terceiros/HTML inválido: não derruba o mapa.
       }
     },
-    [onOpenRestaurant],
+    [pins, highlight],
   );
 
   // Links de atribuição (OSM/CARTO) não devem substituir o mapa dentro
@@ -328,6 +418,11 @@ export function MapScreen({
         onLoadEnd={() => {
           loadedRef.current = true;
           applyPins(true);
+          const focus = pendingFocusRef.current;
+          if (focus) {
+            pendingFocusRef.current = null;
+            sendFocus(focus);
+          }
         }}
         onShouldStartLoadWithRequest={shouldLoad}
         accessibilityLabel="mapa de restaurantes por perto"
@@ -345,7 +440,9 @@ export function MapScreen({
       >
         <View style={[s.handle, { backgroundColor: t.line }]} />
         <View style={s.sheetHead}>
-          <Text style={[s.sheetTitle, { color: t.ink }]}>nessa área</Text>
+          <Text style={[s.sheetTitle, { color: t.ink }]}>
+            {selected ? 'selecionado' : 'nessa área'}
+          </Text>
           {status === 'error' ? (
             <View style={s.actions}>
               <Pressable
@@ -374,7 +471,62 @@ export function MapScreen({
           )}
         </View>
 
-        {places.length === 0 && status === 'idle' ? (
+        {selected ? (
+          <View testID="mapa-preview" style={s.preview}>
+            <View
+              style={[
+                s.previewCover,
+                {
+                  backgroundColor:
+                    selected.nota != null
+                      ? pinColor(selected.nota)
+                      : palette.berinjela,
+                },
+              ]}
+            >
+              <Text style={s.previewNote}>
+                {selected.nota != null ? selected.nota.toFixed(1) : '—'}
+              </Text>
+            </View>
+            <View style={s.previewBody}>
+              <Text
+                testID="mapa-preview-nome"
+                style={[s.previewName, { color: t.ink }]}
+                numberOfLines={1}
+              >
+                {selected.nome}
+              </Text>
+              <Text style={[s.previewMeta, { color: t.sub }]} numberOfLines={1}>
+                {[selected.categoria, selected.bairro ?? selected.endereco]
+                  .filter(Boolean)
+                  .join(' · ') || 'posição aproximada'}
+              </Text>
+              <View style={s.previewActions}>
+                <Pressable
+                  testID="mapa-preview-abrir"
+                  onPress={openSelected}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel={`abrir ${selected.nome}`}
+                  style={[s.previewOpen, { backgroundColor: t.ink }]}
+                >
+                  <Text style={[s.previewOpenText, { color: t.bg }]}>
+                    abrir
+                  </Text>
+                </Pressable>
+                <Pressable
+                  testID="mapa-preview-fechar"
+                  onPress={closeSelected}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel="fechar preview"
+                >
+                  <Text style={[s.previewClose, { color: t.sub }]}>fechar</Text>
+                </Pressable>
+              </View>
+            </View>
+          </View>
+        ) : places.length === 0 && status === 'idle' ? (
           <Text style={[s.empty, { color: t.sub }]}>
             nenhum restaurante com review nesta área.
           </Text>
@@ -516,6 +668,49 @@ const s = StyleSheet.create({
     marginTop: spacing.interno,
   },
   cardMeta: { fontSize: type.caption, marginTop: 1 },
+  preview: {
+    flexDirection: 'row',
+    gap: spacing.interno,
+    paddingHorizontal: spacing.padrao,
+    paddingBottom: spacing.interno,
+  },
+  previewCover: {
+    width: 84,
+    height: 84,
+    borderRadius: radius.card,
+    justifyContent: 'flex-end',
+    alignItems: 'flex-end',
+    padding: spacing.micro,
+  },
+  previewNote: {
+    color: palette.papel,
+    fontFamily: fonts.display800,
+    fontSize: 12,
+    backgroundColor: palette.overlayStrong,
+    borderRadius: radius.chip,
+    paddingHorizontal: spacing.micro,
+    paddingVertical: 1,
+  },
+  previewBody: { flex: 1, justifyContent: 'space-between' },
+  previewName: { fontFamily: fonts.display700, fontSize: 15 },
+  previewMeta: { fontSize: type.caption, marginTop: 1 },
+  previewActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.interno,
+    marginTop: spacing.interno,
+  },
+  previewOpen: {
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.padrao,
+    paddingVertical: spacing.micro,
+  },
+  previewOpenText: {
+    fontFamily: fonts.corpo600,
+    fontWeight: '600',
+    fontSize: 11.5,
+  },
+  previewClose: { fontSize: type.small },
   retry: {
     borderRadius: 14,
     paddingHorizontal: spacing.padrao,

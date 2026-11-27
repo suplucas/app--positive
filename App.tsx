@@ -326,7 +326,12 @@ function MainApp({
                 onBack={() => setScreen('feed')}
               />
             ) : screen === 'mapa' ? (
-              <MapScreen onOpenRestaurant={(cnpj) => setRestaurantId(cnpj)} />
+              <MapScreen
+                onOpenRestaurant={(cnpj, place) => {
+                  setOsmPlace(place && place.source !== 'local' ? place : null);
+                  setRestaurantId(cnpj);
+                }}
+              />
             ) : screen === 'perfil' ? (
               <ProfileScreen
                 key={profileVersion}

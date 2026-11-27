@@ -126,6 +126,13 @@ export function buildMapHtml({
     border:3px solid rgba(251,242,228,0.92);
     box-shadow:0 3px 8px rgba(0,0,0,0.28);
   }
+  .pin-wrap.pin-selected .pin {
+    transform:rotate(-45deg) scale(1.16);
+    box-shadow:0 8px 20px rgba(0,0,0,0.38);
+  }
+  .pin-wrap.pin-selected .pin-desc {
+    box-shadow:0 0 0 5px rgba(36,26,34,0.18), 0 3px 8px rgba(0,0,0,0.28);
+  }
   .voce {
     width:22px; height:22px; box-sizing:border-box;
     border-radius:50%;
@@ -159,6 +166,8 @@ export function buildMapHtml({
   var markerLayer = null;
   var pendingPins = null;
   var pendingFit = null;
+  var pendingView = null;
+  var markers = {};
 
   function post(message) {
     if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
@@ -169,6 +178,7 @@ export function buildMapHtml({
   function applyPins() {
     if (!map || !markerLayer || !pendingPins) return;
     markerLayer.clearLayers();
+    markers = {};
     pendingPins.forEach(function (p) {
       var icon = L.divIcon({
         className: 'pin-wrap',
@@ -176,10 +186,15 @@ export function buildMapHtml({
         iconSize: p.size,
         iconAnchor: p.anchor,
       });
-      L.marker([p.lat, p.lng], { icon: icon, title: p.nome, keyboard: false })
+      markers[p.cnpj] = L.marker([p.lat, p.lng], {
+        icon: icon,
+        title: p.nome,
+        keyboard: false,
+      })
         .on('click', function () {
-          // Ambos os estilos abrem o mesmo lugar; só muda o desenho.
-          post({ type: 'open-restaurant', cnpj: p.cnpj });
+          // O preview é resolvido no app; a navegação só acontece no
+          // botão "abrir" do card.
+          post({ type: 'select-place', cnpj: p.cnpj });
         })
         .addTo(markerLayer);
     });
@@ -214,6 +229,23 @@ export function buildMapHtml({
       return;
     }
     fitNow(list);
+  };
+
+  // Centraliza no lugar escolhido na busca (sem reenquadrar a área toda).
+  window.flyTo = function (lat, lng, zoom) {
+    if (!map) {
+      pendingView = [lat, lng, zoom || 16];
+      return;
+    }
+    map.flyTo([lat, lng], zoom || 16, { duration: 0.8 });
+  };
+
+  // Destaca o pin do lugar selecionado; null limpa o destaque.
+  window.setSelected = function (cnpj) {
+    Object.keys(markers).forEach(function (key) {
+      var el = markers[key].getElement();
+      if (el) el.classList.toggle('pin-selected', key === cnpj);
+    });
   };
 
   function init() {
@@ -251,6 +283,12 @@ export function buildMapHtml({
 
     markerLayer = L.layerGroup().addTo(map);
     map.setView([center.lat, center.lng], 14);
+    if (pendingView) {
+      map.flyTo([pendingView[0], pendingView[1]], pendingView[2], {
+        duration: 0.8,
+      });
+      pendingView = null;
+    }
     map.invalidateSize();
     applyPins();
     if (pendingFit) {

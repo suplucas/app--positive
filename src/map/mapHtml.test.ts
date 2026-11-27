@@ -67,10 +67,19 @@ describe('buildMapHtml (mapa OSM/Leaflet)', () => {
     expect(html).toContain('MapTiler');
   });
 
-  it('ponte: toque no pin envia postMessage ao React Native', () => {
+  it('ponte: toque no pin pede o preview (select-place)', () => {
     const html = buildMapHtml({ mode: 'light' });
     expect(html).toContain('ReactNativeWebView.postMessage');
-    expect(html).toContain('open-restaurant');
+    expect(html).toContain('select-place');
+    expect(html).not.toContain('open-restaurant');
+  });
+
+  it('expõe flyTo e destaque do pin selecionado', () => {
+    const html = buildMapHtml({ mode: 'light' });
+    expect(html).toContain('window.flyTo');
+    expect(html).toContain('map.flyTo');
+    expect(html).toContain('window.setSelected');
+    expect(html).toContain('pin-selected');
   });
 
   it('mostra o ponto "você"', () => {

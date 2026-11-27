@@ -83,6 +83,9 @@ const setPinsCalls = () =>
   injected.filter((js) => js.includes('window.setPins'));
 const fitCalls = () =>
   injected.filter((js) => js.includes('window.fitToBounds'));
+const flyCalls = () => injected.filter((js) => js.includes('window.flyTo'));
+const selectedCalls = () =>
+  injected.filter((js) => js.includes('window.setSelected'));
 const lastSetPins = () => setPinsCalls().at(-1) ?? '';
 
 function allText(r: ReactTestRenderer): string {
@@ -209,17 +212,98 @@ describe('MapScreen (mapa OSM/Leaflet)', () => {
     }
   });
 
-  it('ponte: pin tocado abre a página do restaurante', async () => {
+  it('ponte: pin tocado mostra preview e só abre pelo botão', async () => {
     const { r, onOpenRestaurant } = await render();
-    receive(r, JSON.stringify({ type: 'open-restaurant', cnpj: '1' }));
+    loadEnd(r);
+    receive(r, JSON.stringify({ type: 'select-place', cnpj: '1' }));
+
+    expect(onOpenRestaurant).not.toHaveBeenCalled();
+    expect(byID(r, 'mapa-preview')).toBeTruthy();
+    expect(allText(r)).toContain('Pizza X');
+    expect(selectedCalls().some((js) => js.includes('"1"'))).toBe(true);
+
+    act(() => byID(r, 'mapa-preview-abrir').props.onPress());
     expect(onOpenRestaurant).toHaveBeenCalledWith('1');
+  });
+
+  it('fechar o preview volta para o carrossel "nessa área"', async () => {
+    const { r } = await render();
+    receive(r, JSON.stringify({ type: 'select-place', cnpj: '1' }));
+    act(() => byID(r, 'mapa-preview-fechar').props.onPress());
+
+    expect(r.root.findAllByProps({ testID: 'mapa-preview' })).toHaveLength(0);
+    expect(byID(r, 'mapa-card-1')).toBeTruthy();
+    expect(selectedCalls().some((js) => js.includes('null'))).toBe(true);
+  });
+
+  it('busca centraliza o mapa no resultado e mostra preview', async () => {
+    const hit = {
+      id: 'osm:1',
+      source: 'osm' as const,
+      nome: 'Bar do Zé',
+      endereco: 'Rua A',
+      categoria: 'bar',
+      bairro: 'Centro',
+      lat: -23.5,
+      lng: -46.6,
+    };
+    vi.mocked(searchPlaces).mockResolvedValue([hit]);
+    const { r, onOpenRestaurant } = await render();
+    loadEnd(r);
+
+    act(() => {
+      byID(r, 'mapa-busca-input').props.onChangeText('bar');
+      byID(r, 'mapa-busca-input').props.onSubmitEditing({
+        nativeEvent: { text: 'bar' },
+      });
+    });
+    await act(async () => {});
+    act(() => byID(r, 'mapa-busca-osm:1').props.onPress());
+
+    expect(
+      flyCalls().some((js) => js.includes('-23.5') && js.includes('-46.6')),
+    ).toBe(true);
+    expect(byID(r, 'mapa-preview')).toBeTruthy();
+    expect(allText(r)).toContain('Bar do Zé');
+    expect(onOpenRestaurant).not.toHaveBeenCalled();
+
+    act(() => byID(r, 'mapa-preview-abrir').props.onPress());
+    expect(onOpenRestaurant).toHaveBeenCalledWith('osm:1', hit);
+  });
+
+  it('resultado local sem coordenadas abre direto, sem preview', async () => {
+    const hit = {
+      id: '10',
+      source: 'local' as const,
+      nome: 'Cantina Sem Coordenada',
+      endereco: null,
+      categoria: 'Restaurante',
+      bairro: null,
+      lat: null,
+      lng: null,
+    };
+    vi.mocked(searchPlaces).mockResolvedValue([hit]);
+    const { r, onOpenRestaurant } = await render();
+
+    act(() => {
+      byID(r, 'mapa-busca-input').props.onChangeText('cantina');
+      byID(r, 'mapa-busca-input').props.onSubmitEditing({
+        nativeEvent: { text: 'cantina' },
+      });
+    });
+    await act(async () => {});
+    act(() => byID(r, 'mapa-busca-10').props.onPress());
+
+    expect(flyCalls()).toHaveLength(0);
+    expect(r.root.findAllByProps({ testID: 'mapa-preview' })).toHaveLength(0);
+    expect(onOpenRestaurant).toHaveBeenCalledWith('10');
   });
 
   it('ignora mensagem inválida ou de outro tipo', async () => {
     const { r, onOpenRestaurant } = await render();
     receive(r, 'não é json');
     receive(r, JSON.stringify({ type: 'outra-coisa' }));
-    receive(r, JSON.stringify({ type: 'open-restaurant' }));
+    receive(r, JSON.stringify({ type: 'select-place' }));
     expect(onOpenRestaurant).not.toHaveBeenCalled();
   });
 
