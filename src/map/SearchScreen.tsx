@@ -7,7 +7,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { searchGlobal, type SearchResult } from '../api/search';
+import { searchGlobal, searchPlaces, type SearchResult } from '../api/search';
 import type { PlaceHit } from '../api/types';
 import type { Review } from '../common/types';
 import type { UserProfile } from '../api/types';
@@ -58,15 +58,18 @@ export function SearchScreen({
     let active = true;
     setStatus('loading');
     const timer = setTimeout(() => {
-      searchGlobal(q)
+      // Modo picker: só lugares locais. Evita as chamadas de reviews e
+      // usuários que seriam descartadas.
+      const request: Promise<SearchResult> = placesOnly
+        ? searchPlaces(q).then((places) => ({
+            places: places.filter((h) => h.source === 'local'),
+            reviews: [],
+            users: [],
+          }))
+        : searchGlobal(q);
+      request
         .then((data) => {
           if (!active) return;
-          // Modo picker: só lugares locais.
-          if (placesOnly) {
-            data.places = data.places.filter((h) => h.source === 'local');
-            data.reviews = [];
-            data.users = [];
-          }
           setResult(data);
           setStatus('idle');
         })
@@ -192,7 +195,8 @@ export function SearchScreen({
                     <Text style={[s.meta, { color: t.sub }]} numberOfLines={1}>
                       {[hit.categoria, hit.bairro ?? hit.endereco]
                         .filter(Boolean)
-                        .join(' · ') + (hit.source === 'osm' ? ' · osm' : '')}
+                        .join(' · ') +
+                        (hit.source === 'local' ? '' : ` · ${hit.source}`)}
                     </Text>
                   </View>
                   {hit.nota != null ? (

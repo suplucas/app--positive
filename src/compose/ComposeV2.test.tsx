@@ -3,11 +3,18 @@ import { create, ReactTestRenderer, act } from 'react-test-renderer';
 import { createElement } from 'react';
 import { ComposeV2 } from './ComposeV2';
 import { postReview } from '../api/api';
+import { importPlace, searchPlaces } from '../api/place';
+import type { PlaceHit } from '../api/types';
 import { restaurantNames } from '../restaurant/restaurantNames';
 import type { Review } from '../common/types';
 
 vi.mock('../api/api', () => ({
   postReview: vi.fn(),
+}));
+
+vi.mock('../api/place', () => ({
+  searchPlaces: vi.fn(),
+  importPlace: vi.fn(),
 }));
 
 const postReviewMock = vi.mocked(postReview);
@@ -261,16 +268,13 @@ describe('ComposeV2', () => {
     expect(r.root.findAllByProps({ testID: 'buscar-v2' })).toHaveLength(0);
     expect(JSON.stringify(r.toJSON())).toContain(restaurantNames[cnpjOutro]);
     // sem título ainda não publica; com título, habilita
-    expect(byID(r, 'publicar-v2').props.accessibilityState.disabled).toBe(
-      true,
-    );
+    expect(byID(r, 'publicar-v2').props.accessibilityState.disabled).toBe(true);
     typeTitle(r, 'Volta confirmada');
     expect(byID(r, 'publicar-v2').props.accessibilityState.disabled).toBe(
       false,
     );
   });
 });
-
 
 // Texts de um subtree (instâncias não expõem toJSON nesta versão do
 // react-test-renderer; só a raiz).
@@ -297,7 +301,44 @@ function selectedFlairs(r: ReactTestRenderer): string[] {
     .map((n) => n.props.testID!);
 }
 
+describe('ComposeV2 (resultado externo)', () => {
+  it('resultado Photon passa por importPlace antes de selecionar', async () => {
+    vi.useFakeTimers();
+    try {
+      const hit: PlaceHit = {
+        id: 'osm:node/9',
+        source: 'photon',
+        nome: 'Pizza Nova',
+        endereco: null,
+        categoria: null,
+        lat: -23.5,
+        lng: -46.6,
+      };
+      vi.mocked(searchPlaces).mockResolvedValue([hit]);
+      vi.mocked(importPlace).mockResolvedValue({ id: 'osm:node/9' });
+      const r = render();
+
+      act(() => byID(r, 'buscar-v2').props.onChangeText('pizza'));
+      await act(async () => {
+        vi.advanceTimersByTime(250);
+      });
+      await act(async () => {});
+      await act(async () => {
+        byID(r, 'pick-v2-osm:node/9').props.onPress();
+      });
+
+      expect(importPlace).toHaveBeenCalledWith(hit);
+      expect(JSON.stringify(r.toJSON())).toContain('Pizza Nova');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 beforeEach(() => {
   postReviewMock.mockReset();
   postReviewMock.mockResolvedValue(reviewCreated);
+  vi.mocked(searchPlaces).mockReset();
+  vi.mocked(searchPlaces).mockResolvedValue([]);
+  vi.mocked(importPlace).mockReset();
 });

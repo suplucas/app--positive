@@ -30,7 +30,7 @@ export type RestaurantProfile = {
 
 export type PlaceHit = {
   id: string;
-  source: 'local' | 'osm';
+  source: 'local' | 'osm' | 'photon';
   nome: string;
   endereco: string | null;
   categoria: string | null;

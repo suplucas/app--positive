@@ -10,8 +10,9 @@ import {
 } from 'react-native';
 import { postReview, uploadReviewPhoto } from '../api/api';
 import { pickPhoto } from './pickPhoto';
-import { importPlace, searchPlaces } from '../api/place';
+import { importPlace } from '../api/place';
 import type { PlaceHit } from '../api/types';
+import { usePlaceSearch } from '../map/usePlaceSearch';
 import { NoteSlider } from '../feed/NoteSlider';
 import { SectionTitle } from '../common/SectionTitle';
 import {
@@ -77,7 +78,9 @@ export function ComposeV2({
   const t = useTheme();
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<RestaurantHit | null>(() =>
-    initialCnpj ? { cnpj: initialCnpj, nome: restaurantName(initialCnpj) ?? initialCnpj } : null,
+    initialCnpj
+      ? { cnpj: initialCnpj, nome: restaurantName(initialCnpj) ?? initialCnpj }
+      : null,
   );
   const [note, setNote] = useState(8);
   // Título obrigatório da visita (spec 8.7): 1–60 chars, validado no
@@ -91,34 +94,17 @@ export function ComposeV2({
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
 
-  const [apiResults, setApiResults] = useState<PlaceHit[]>([]);
-
   // Busca na API (com fallback OSM); se a API não responder, cai no
-  // catálogo local para o dev não ficar sem o campo.
-  useEffect(() => {
-    if (selected || query.trim().length < 2) {
-      setApiResults([]);
-      return;
-    }
-    let active = true;
-    searchPlaces(query)
-      .then((hits) => {
-        if (active) setApiResults(hits);
-      })
-      .catch(() => {
-        if (active) setApiResults([]);
-      });
-    return () => {
-      active = false;
-    };
-  }, [query, selected]);
+  // catálogo local para o dev não ficar sem o campo. O hook centraliza
+  // debounce e descarte de respostas fora de ordem.
+  const { results: apiResults } = usePlaceSearch(selected ? '' : query);
 
   const results = useMemo(() => {
     if (selected) {
       return [] as {
         id: string;
         nome: string;
-        source: 'local' | 'osm';
+        source: PlaceHit['source'];
         hit?: PlaceHit;
       }[];
     }
@@ -140,11 +126,13 @@ export function ComposeV2({
   const choose = async (r: {
     id: string;
     nome: string;
-    source: 'local' | 'osm';
+    source: PlaceHit['source'];
     hit?: PlaceHit;
   }) => {
     let id = r.id;
-    if (r.source === 'osm' && r.hit) {
+    // Qualquer fonte externa (OSM ou Photon) precisa entrar no catálogo
+    // antes de receber a review.
+    if (r.source !== 'local' && r.hit) {
       try {
         id = (await importPlace(r.hit)).id;
       } catch {
@@ -167,8 +155,7 @@ export function ComposeV2({
   }, [pickedCnpj]);
 
   // Título obrigatório (spec 8.7): sem ele o publicar fica desabilitado.
-  const canSend =
-    selected !== null && !sending && title.trim() !== '';
+  const canSend = selected !== null && !sending && title.trim() !== '';
 
   const onPickPhoto = async () => {
     setError(null);
@@ -298,8 +285,12 @@ export function ComposeV2({
           >
             <Text style={s.pin}>📍</Text>
             <View style={{ flex: 1 }}>
-              <Text style={[s.placeNome, { color: t.ink }]}>{selected.nome}</Text>
-              <Text style={[s.placeSub, { color: t.sub }]}>{selected.cnpj}</Text>
+              <Text style={[s.placeNome, { color: t.ink }]}>
+                {selected.nome}
+              </Text>
+              <Text style={[s.placeSub, { color: t.sub }]}>
+                {selected.cnpj}
+              </Text>
             </View>
             <Text style={[s.placeTrocar, { color: palette.lambeLambe }]}>
               trocar

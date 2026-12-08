@@ -1,19 +1,5 @@
-// Dados mock onde a API ainda não alcança: pódio da semana e tela de
-// perfil. Substituir por endpoints reais quando existirem.
-export type PodioEntry = {
-  place: 1 | 2 | 3;
-  medal: string;
-  name: string;
-  note: string;
-};
-
-// Ordem visual: 2º, 1º, 3º (estilo pódio).
-export const PODIO: PodioEntry[] = [
-  { place: 2, medal: '🥈', name: 'Sushi Kaza', note: '8.9' },
-  { place: 1, medal: '🥇', name: 'Boteco da Ana', note: '9.4' },
-  { place: 3, medal: '🥉', name: 'Empório Real', note: '8.2' },
-];
-
+// Dados mock onde a API ainda não alcança: tela de perfil.
+// Substituir por endpoints reais quando existirem.
 // Célula do diário: quadrado só com a nota, quote card largo com opinião
 // em destaque, ou uma foto real (photoIndex em assets/posts). `cor` é o
 // fundo (usado atrás da foto e no chip de nota).

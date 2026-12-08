@@ -297,6 +297,24 @@ describe('MapScreen (mapa OSM/Leaflet)', () => {
     expect(onOpenRestaurant).toHaveBeenCalledWith('osm:1', hit);
   });
 
+  it('busca envia o centro do mapa como viés (near)', async () => {
+    vi.mocked(searchPlaces).mockResolvedValue([]);
+    const { r } = await render();
+
+    act(() => {
+      byID(r, 'mapa-busca-input').props.onChangeText('pizza');
+      byID(r, 'mapa-busca-input').props.onSubmitEditing({
+        nativeEvent: { text: 'pizza' },
+      });
+    });
+    await act(async () => {});
+
+    expect(searchPlaces).toHaveBeenCalledWith('pizza', {
+      lat: -23.560000000000002,
+      lng: -46.655,
+    });
+  });
+
   it('resultado local sem coordenadas abre direto, sem preview', async () => {
     const hit = {
       id: '10',

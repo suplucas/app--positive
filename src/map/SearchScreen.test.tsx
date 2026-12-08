@@ -2,10 +2,11 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, create, ReactTestRenderer } from 'react-test-renderer';
 import { createElement } from 'react';
 import { SearchScreen } from './SearchScreen';
-import { searchGlobal } from '../api/search';
+import { searchGlobal, searchPlaces } from '../api/search';
 
 vi.mock('../api/search', () => ({
   searchGlobal: vi.fn(),
+  searchPlaces: vi.fn(),
 }));
 
 const lugar = {
@@ -81,6 +82,8 @@ beforeEach(() => {
     reviews: [review],
     users: [usuario],
   });
+  vi.mocked(searchPlaces).mockReset();
+  vi.mocked(searchPlaces).mockResolvedValue([lugar]);
 });
 
 afterEach(() => {
@@ -173,16 +176,13 @@ describe('SearchScreen (busca global: lugares, avaliações, pessoas)', () => {
     expect(onOpenProfile).toHaveBeenCalledWith(usuario.id);
   });
 
-  it('modo picker só busca lugares locais e chama onPick', async () => {
-    vi.mocked(searchGlobal).mockResolvedValue({
-      places: [lugar],
-      reviews: [],
-      users: [],
-    });
+  it('modo picker busca só lugares e não chama reviews/usuários', async () => {
+    vi.mocked(searchPlaces).mockResolvedValue([lugar]);
     const onPick = vi.fn();
     const { r } = await render({ placesOnly: true, onPick });
     input(r, 'pizza');
     await flush();
+    expect(searchGlobal).not.toHaveBeenCalled();
     expect(
       r.root.findAllByProps({ testID: `busca-lugar-${lugar.id}` }),
     ).toHaveLength(1);

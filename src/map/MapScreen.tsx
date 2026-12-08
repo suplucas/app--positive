@@ -177,7 +177,14 @@ export function MapScreen({
     }
     setSearchStatus('loading');
     try {
-      const results = await searchPlaces(q);
+      // Enviesa a busca para o centro do que está visível: sem isso o
+      // Nominatim pode devolver uma pizzaria de outro estado e o mapa
+      // "teleporta".
+      const near = {
+        lat: (bbox.minLat + bbox.maxLat) / 2,
+        lng: (bbox.minLng + bbox.maxLng) / 2,
+      };
+      const results = await searchPlaces(q, near);
       setSearchResults(results);
       setSearchStatus('idle');
     } catch {
@@ -408,7 +415,8 @@ export function MapScreen({
               <Text style={[s.resultMeta, { color: t.sub }]}>
                 {[hit.categoria, hit.bairro ?? hit.endereco]
                   .filter(Boolean)
-                  .join(' · ') + (hit.source === 'osm' ? ' · osm' : '')}
+                  .join(' · ') +
+                  (hit.source === 'local' ? '' : ` · ${hit.source}`)}
               </Text>
             </Pressable>
           ))}
