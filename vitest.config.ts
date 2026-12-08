@@ -88,6 +88,17 @@ const testStubs: Plugin = {
 export const getItemAsync = async (k) => store.get(k) ?? null;
 export const setItemAsync = async (k, v) => { store.set(k, v); };
 export const deleteItemAsync = async (k) => { store.delete(k); };`;
+    // AsyncStorage é nativo: stub em memória para o cache de recentes.
+    if (path.includes('/@react-native-async-storage/'))
+      return `const store = new Map();
+const api = {
+  getItem: async (k) => store.get(k) ?? null,
+  setItem: async (k, v) => { store.set(k, v); },
+  removeItem: async (k) => { store.delete(k); },
+  clear: async () => { store.clear(); },
+};
+export default api;
+export const __reset = () => store.clear();`;
     // WebView é nativo: stub de host que preserva props p/ testar source
     // (HTML do mapa) e onMessage (ponte pin → restaurante).
     if (path.includes('/react-native-webview/'))
@@ -127,7 +138,12 @@ export default defineConfig({
     include: ['src/**/*.{test,spec}.{ts,tsx}'],
     server: {
       deps: {
-        inline: ['react-native', 'react-test-renderer', 'lucide-react-native'],
+        inline: [
+          'react-native',
+          'react-test-renderer',
+          'lucide-react-native',
+          '@react-native-async-storage/async-storage',
+        ],
       },
     },
   },

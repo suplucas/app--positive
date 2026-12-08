@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
   Pressable,
@@ -38,6 +38,7 @@ import { PageTitle } from './src/common/PageTitle';
 import { ProfileScreen } from './src/profile/ProfileScreen';
 import { RestaurantScreen } from './src/restaurant/RestaurantScreen';
 import { MapScreen } from './src/map/MapScreen';
+import { getRecentPlace, saveRecentPlace } from './src/map/recentPlaces';
 import { NotificationScreen } from './src/notifications/NotificationScreen';
 import { useNotifications } from './src/notifications/useNotifications';
 import { SearchScreen } from './src/map/SearchScreen';
@@ -115,6 +116,22 @@ function MainApp({
   // e local pré-selecionado na composição (botão "avaliar" do restaurante).
   const [restaurantId, setRestaurantId] = useState<string | null>(null);
   const [osmPlace, setOsmPlace] = useState<PlaceHit | null>(null);
+  // Cache local dos lugares abertos recentemente: guarda a referência do
+  // hit e a usa como fallback quando a API falha ao reabrir pelo id.
+  const lastOpenedRef = useRef<string | null>(null);
+  const openRestaurant = useCallback((id: string, place?: PlaceHit) => {
+    lastOpenedRef.current = id;
+    if (place && place.source !== 'local') {
+      setOsmPlace(place);
+      void saveRecentPlace(place);
+    } else {
+      setOsmPlace(null);
+      void getRecentPlace(id).then((cached) => {
+        if (lastOpenedRef.current === id) setOsmPlace(cached);
+      });
+    }
+    setRestaurantId(id);
+  }, []);
   const [profileUserId, setProfileUserId] = useState<string | null>(null);
   const [composeCnpj, setComposeCnpj] = useState<string | null>(null);
   // Lista "quero ir" (docs/10): persistida na API e compartilhada com
@@ -310,10 +327,7 @@ function MainApp({
           <View style={styles.content}>
             {screen === 'busca' ? (
               <SearchScreen
-                onOpenRestaurant={(cnpj, place) => {
-                  setOsmPlace(place && place.source !== 'local' ? place : null);
-                  setRestaurantId(cnpj);
-                }}
+                onOpenRestaurant={(cnpj, place) => openRestaurant(cnpj, place)}
                 onOpenReview={(reviewId) => {
                   setRestaurantId(null);
                   setOsmPlace(null);
@@ -327,10 +341,7 @@ function MainApp({
               />
             ) : screen === 'mapa' ? (
               <MapScreen
-                onOpenRestaurant={(cnpj, place) => {
-                  setOsmPlace(place && place.source !== 'local' ? place : null);
-                  setRestaurantId(cnpj);
-                }}
+                onOpenRestaurant={(cnpj, place) => openRestaurant(cnpj, place)}
               />
             ) : screen === 'perfil' ? (
               <ProfileScreen
@@ -342,7 +353,7 @@ function MainApp({
                 onRemoveSaved={(cnpj) => {
                   void saves.toggle(cnpj, restaurantName(cnpj) ?? cnpj, true);
                 }}
-                onOpenRestaurant={(cnpj) => setRestaurantId(cnpj)}
+                onOpenRestaurant={(cnpj) => openRestaurant(cnpj)}
                 onEditProfile={() => setEditProfileOpen(true)}
               />
             ) : (
@@ -368,8 +379,7 @@ function MainApp({
                   const d = decorated.get(item.id);
                   const openPlace = () => {
                     if (item.restaurantId) {
-                      setOsmPlace(null);
-                      setRestaurantId(String(item.restaurantId));
+                      openRestaurant(String(item.restaurantId));
                     }
                   };
                   const openComments = () => setPostReview(item);
@@ -448,8 +458,7 @@ function MainApp({
                   onBack={() => setProfileUserId(null)}
                   onOpenRestaurant={(id) => {
                     setProfileUserId(null);
-                    setOsmPlace(null);
-                    setRestaurantId(id);
+                    openRestaurant(id);
                   }}
                 />
               </LayerScreen>
