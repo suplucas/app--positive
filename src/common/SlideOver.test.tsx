@@ -26,9 +26,9 @@ describe('SlideOver (painel que desliza da direita)', () => {
         children: createElement(Text, null, 'painel aqui'),
       }),
     );
-    expect(
-      r.root.findAllByType(Text).map((n) => n.props.children),
-    ).toContain('painel aqui');
+    expect(r.root.findAllByType(Text).map((n) => n.props.children)).toContain(
+      'painel aqui',
+    );
     expect(r.root.findByProps({ testID: 'so-backdrop' })).toBeDefined();
   });
 
@@ -44,5 +44,19 @@ describe('SlideOver (painel que desliza da direita)', () => {
     );
     r.root.findByProps({ testID: 'so-backdrop' }).props.onPress();
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('conteúdo tem o gesto de arrastar para a direita', () => {
+    const r = create(
+      createElement(SlideOver, {
+        visible: true,
+        onClose: () => {},
+        testID: 'so',
+        children: 'conteúdo',
+      }),
+    );
+    const panel = r.root.findByProps({ testID: 'so-panel' });
+    expect(typeof panel.props.onMoveShouldSetResponder).toBe('function');
+    expect(typeof panel.props.onResponderRelease).toBe('function');
   });
 });

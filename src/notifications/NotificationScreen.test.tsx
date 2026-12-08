@@ -107,6 +107,23 @@ describe('NotificationScreen (painel, spec 8.5)', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it('header mostra a contagem de novas quando há não-lidas', async () => {
+    const { r } = await render();
+    expect(r.root.findByProps({ testID: 'notif-novas' })).toBeTruthy();
+    expect(allText(r)).toContain('2 novas');
+  });
+
+  it('sem não-lidas, o header não mostra a pill', async () => {
+    vi.mocked(getNotifications).mockResolvedValue({
+      total: results.length,
+      unreadCount: 0,
+      withinDays: 30,
+      results,
+    });
+    const { r } = await render();
+    expect(r.root.findAllByProps({ testID: 'notif-novas' })).toHaveLength(0);
+  });
+
   it('agrupa em hoje / esta semana / antes com headers de grupo', async () => {
     const { r } = await render();
     const text = allText(r);
@@ -117,9 +134,7 @@ describe('NotificationScreen (painel, spec 8.5)', () => {
     const groups = r.root
       .findAllByType(Text)
       .filter((n) =>
-        ['hoje', 'esta semana', 'antes'].includes(
-          String(n.props.children),
-        ),
+        ['hoje', 'esta semana', 'antes'].includes(String(n.props.children)),
       )
       .map((n) => String(n.props.children));
     expect(groups).toEqual(['hoje', 'esta semana', 'antes']);
@@ -127,15 +142,9 @@ describe('NotificationScreen (painel, spec 8.5)', () => {
 
   it('renderiza uma row por notificação (order do grupo)', async () => {
     const { r } = await render();
-    expect(
-      r.root.findByProps({ testID: 'notif-row-n1' }),
-    ).toBeTruthy();
-    expect(
-      r.root.findByProps({ testID: 'notif-row-n2' }),
-    ).toBeTruthy();
-    expect(
-      r.root.findByProps({ testID: 'notif-row-n3' }),
-    ).toBeTruthy();
+    expect(r.root.findByProps({ testID: 'notif-row-n1' })).toBeTruthy();
+    expect(r.root.findByProps({ testID: 'notif-row-n2' })).toBeTruthy();
+    expect(r.root.findByProps({ testID: 'notif-row-n3' })).toBeTruthy();
   });
 
   it('tap na row chama onOpen com o item', async () => {
@@ -143,9 +152,7 @@ describe('NotificationScreen (painel, spec 8.5)', () => {
     act(() => {
       r.root.findByProps({ testID: 'notif-row-n1' }).props.onPress();
     });
-    expect(onOpen).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'n1' }),
-    );
+    expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: 'n1' }));
   });
 
   it('rodapé: isso é tudo dos últimos 30 dias', async () => {
@@ -154,9 +161,7 @@ describe('NotificationScreen (painel, spec 8.5)', () => {
   });
 
   it('estado loading: carregando…', async () => {
-    vi.mocked(getNotifications).mockReturnValue(
-      new Promise(() => {}) as never,
-    );
+    vi.mocked(getNotifications).mockReturnValue(new Promise(() => {}) as never);
     const { r } = await render();
     expect(allText(r)).toContain('carregando…');
   });
@@ -166,9 +171,7 @@ describe('NotificationScreen (painel, spec 8.5)', () => {
       new Error('GET /notifications failed: 500'),
     );
     const { r } = await render();
-    expect(allText(r)).toContain(
-      'não consegui carregar as notificações.',
-    );
+    expect(allText(r)).toContain('não consegui carregar as notificações.');
     // tentar de novo: agora resolve
     await act(async () => {
       r.root.findByProps({ testID: 'notif-tentar' }).props.onPress();

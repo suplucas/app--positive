@@ -15,6 +15,17 @@ export const SafeAreaView = host('SafeAreaView');
 export const Image = host('Image');
 export const StyleSheet = { create: (s) => s, hairlineWidth: 1 };
 export const useWindowDimensions = () => ({ width: 390, height: 844, scale: 2, fontScale: 1 });
+export const PanResponder = {
+  create: () => ({
+    panHandlers: {
+      onStartShouldSetResponder: () => false,
+      onMoveShouldSetResponder: () => false,
+      onResponderMove: () => {},
+      onResponderRelease: () => {},
+      onResponderTerminate: () => {},
+    },
+  }),
+};
 // Animated mínimo p/ testes: timing resolve na hora aplicando o toValue no
 // Value (transições ficam inspecionáveis via .v), Value guarda o valor
 // e interpolate devolve o próprio value.
@@ -104,7 +115,8 @@ export const Bookmark = icon('Bookmark');
 export const Star = icon('Star');
 export const MessageCircle = icon('MessageCircle');
 export const Bell = icon('Bell');
-export const Settings = icon('Settings');`;
+export const Settings = icon('Settings');
+export const ArrowLeft = icon('ArrowLeft');`;
   },
 };
 

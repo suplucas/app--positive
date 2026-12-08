@@ -1,6 +1,14 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import {
+  Animated,
+  Easing,
+  Pressable,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { palette, useTheme } from './theme';
+import { useSwipeDismiss } from './useSwipeDismiss';
 
 const styles = StyleSheet.create({
   layer: {
@@ -18,8 +26,8 @@ const styles = StyleSheet.create({
 });
 
 // Painel deslizante da direita (spec D16): backdrop com fade + conteúdo
-// com fundo do tema entrando por translateX. A saída é instantânea — o
-// painel unmounta e revela o feed embaixo (scroll preservado).
+// com fundo do tema entrando por translateX. Arrastar para a direita
+// acompanha o dedo e fecha ao soltar (gesto natural de painel no iOS).
 export function SlideOver({
   visible,
   onClose,
@@ -32,7 +40,9 @@ export function SlideOver({
   testID?: string;
 }) {
   const t = useTheme();
+  const { width } = useWindowDimensions();
   const anim = useRef(new Animated.Value(0)).current;
+  const { dragX, panHandlers } = useSwipeDismiss({ onDismiss: onClose });
 
   useEffect(() => {
     if (visible) {
@@ -50,7 +60,10 @@ export function SlideOver({
   return (
     <View style={styles.layer} testID={testID}>
       <Animated.View
-        style={[styles.layer, { backgroundColor: palette.overlay, opacity: anim }]}
+        style={[
+          styles.layer,
+          { backgroundColor: palette.overlay, opacity: anim },
+        ]}
       >
         <Pressable
           testID={testID ? `${testID}-backdrop` : undefined}
@@ -61,6 +74,8 @@ export function SlideOver({
         />
       </Animated.View>
       <Animated.View
+        {...panHandlers}
+        testID={testID ? `${testID}-panel` : undefined}
         style={[
           styles.layer,
           {
@@ -69,9 +84,10 @@ export function SlideOver({
               {
                 translateX: anim.interpolate({
                   inputRange: [0, 1],
-                  outputRange: ['100%', '0%'],
+                  outputRange: [width, 0],
                 }),
               },
+              { translateX: dragX },
             ],
           },
         ]}

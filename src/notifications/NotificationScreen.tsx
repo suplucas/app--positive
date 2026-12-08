@@ -1,14 +1,10 @@
 import { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ArrowLeft } from 'lucide-react-native';
 import type { AppNotification } from '../api/types';
 import { layout } from '../common/layout';
-import {
-  fonts,
-  palette,
-  spacing,
-  type,
-  useTheme,
-} from '../common/theme';
+import { PageTitle } from '../common/PageTitle';
+import { fonts, palette, spacing, type, useTheme } from '../common/theme';
 import { groupNotifications } from './groupNotifications';
 import { NotificationRow } from './NotificationRow';
 import { useNotifications } from './useNotifications';
@@ -26,26 +22,42 @@ export function NotificationScreen({
   onClose: () => void;
 }) {
   const t = useTheme();
-  const { items, status, refresh, followBack, following } =
+  const { items, unreadCount, status, refresh, followBack, following } =
     useNotifications(userId);
   const groups = useMemo(() => groupNotifications(items), [items]);
 
   return (
     <View style={[s.wrap, { backgroundColor: t.bg }]}>
       <View
-        style={[layout.topbar, layout.divider, { borderBottomColor: t.line }]}
+        style={[
+          layout.topbar,
+          layout.divider,
+          s.header,
+          { borderBottomColor: t.line },
+        ]}
       >
         <Pressable
           testID="notif-voltar"
           onPress={onClose}
-          style={[s.backBtn, { backgroundColor: palette.overlay }]}
+          style={[s.backBtn, { backgroundColor: t.quietBg }]}
           hitSlop={6}
           accessibilityRole="button"
           accessibilityLabel="fechar notificações"
         >
-          <Text style={[layout.backIcon, { color: palette.papel }]}>←</Text>
+          <ArrowLeft size={20} color={t.ink} />
         </Pressable>
-        <Text style={[s.title, { color: t.ink }]}>notificações</Text>
+        <PageTitle>notificações</PageTitle>
+        <View style={s.headSpacer} />
+        {unreadCount > 0 ? (
+          <View
+            testID="notif-novas"
+            style={[s.unreadPill, { backgroundColor: palette.mostarda }]}
+          >
+            <Text style={s.unreadText}>
+              {unreadCount} {unreadCount === 1 ? 'nova' : 'novas'}
+            </Text>
+          </View>
+        ) : null}
       </View>
 
       {status === 'loading' ? (
@@ -62,9 +74,7 @@ export function NotificationScreen({
             accessibilityRole="button"
             accessibilityLabel="tentar de novo"
           >
-            <Text style={[s.retryTxt, { color: t.ink }]}>
-              tentar de novo
-            </Text>
+            <Text style={[s.retryTxt, { color: t.ink }]}>tentar de novo</Text>
           </Pressable>
         </View>
       ) : items.length === 0 ? (
@@ -98,6 +108,7 @@ export function NotificationScreen({
 
 const s = StyleSheet.create({
   wrap: { flex: 1 },
+  header: { alignItems: 'center' },
   backBtn: {
     minWidth: 44,
     minHeight: 44,
@@ -105,10 +116,17 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  title: {
-    fontFamily: fonts.display800,
-    fontSize: 19,
-    lineHeight: 24,
+  headSpacer: { flex: 1 },
+  unreadPill: {
+    borderRadius: 999,
+    paddingHorizontal: spacing.interno,
+    paddingVertical: 3,
+  },
+  unreadText: {
+    color: palette.berinjela,
+    fontFamily: fonts.corpo600,
+    fontWeight: '600',
+    fontSize: 11,
   },
   group: {
     fontFamily: fonts.display700,

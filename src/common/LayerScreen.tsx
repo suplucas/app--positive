@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Animated, Easing, StyleSheet } from 'react-native';
 import { useTheme } from './theme';
+import { useSwipeDismiss } from './useSwipeDismiss';
 
 const styles = StyleSheet.create({
   layer: {
@@ -13,11 +14,23 @@ const styles = StyleSheet.create({
 });
 
 // Camada de sub-tela: absoluto sobre o conteúdo principal, com fade +
-// slide de 180ms na entrada (useNativeDriver). A saída é instantânea —
-// a camada unmounta e revela o que estava embaixo.
-export function LayerScreen({ children }: { children: ReactNode }) {
+// slide de 180ms na entrada (useNativeDriver). Com `onClose`, ganha o
+// swipe de voltar a partir da borda esquerda (gesto do iOS): a camada
+// acompanha o dedo e fecha ao soltar depois do limite.
+export function LayerScreen({
+  children,
+  onClose,
+}: {
+  children: ReactNode;
+  onClose?: () => void;
+}) {
   const t = useTheme();
   const anim = useRef(new Animated.Value(0)).current;
+  const { dragX, panHandlers } = useSwipeDismiss({
+    onDismiss: onClose ?? (() => {}),
+    edgeOnly: true,
+    enabled: Boolean(onClose),
+  });
   useEffect(() => {
     Animated.timing(anim, {
       toValue: 1,
@@ -28,6 +41,8 @@ export function LayerScreen({ children }: { children: ReactNode }) {
   }, [anim]);
   return (
     <Animated.View
+      {...panHandlers}
+      testID="layer-screen"
       style={[
         styles.layer,
         {
@@ -40,6 +55,7 @@ export function LayerScreen({ children }: { children: ReactNode }) {
                 outputRange: [12, 0],
               }),
             },
+            { translateX: dragX },
           ],
         },
       ]}

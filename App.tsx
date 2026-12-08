@@ -441,7 +441,7 @@ function MainApp({
             {/* Sub-telas como camadas: o conteúdo principal fica montado
               (feed preserva o scroll) e cada camada anima a entrada. */}
             {profileUserId ? (
-              <LayerScreen>
+              <LayerScreen onClose={() => setProfileUserId(null)}>
                 <UserProfileScreen
                   userId={profileUserId}
                   viewerId={userId}
@@ -455,7 +455,12 @@ function MainApp({
               </LayerScreen>
             ) : null}
             {restaurantId ? (
-              <LayerScreen>
+              <LayerScreen
+                onClose={() => {
+                  setOsmPlace(null);
+                  setRestaurantId(null);
+                }}
+              >
                 <RestaurantScreen
                   cnpj={restaurantId}
                   userId={userId}
@@ -482,7 +487,14 @@ function MainApp({
               </LayerScreen>
             ) : null}
             {screen === 'compose' ? (
-              <LayerScreen>
+              <LayerScreen
+                onClose={() => {
+                  setComposeCnpj(null);
+                  setComposePickedCnpj(null);
+                  setComposePickerOpen(false);
+                  setScreen('feed');
+                }}
+              >
                 <ComposeScreen
                   userId={userId}
                   initialCnpj={composeCnpj}
@@ -506,7 +518,7 @@ function MainApp({
             ) : null}
             {/* Busca em modo picker, por cima da avaliação (docs/16). */}
             {composePickerOpen ? (
-              <LayerScreen>
+              <LayerScreen onClose={() => setComposePickerOpen(false)}>
                 <SearchScreen
                   placesOnly
                   onOpenRestaurant={() => {}}
@@ -519,7 +531,7 @@ function MainApp({
               </LayerScreen>
             ) : null}
             {settingsOpen ? (
-              <LayerScreen>
+              <LayerScreen onClose={() => setSettingsOpen(false)}>
                 <SettingsScreen
                   themeMode={themeMode}
                   onThemeChange={(m) => setThemeMode(m)}
@@ -529,7 +541,7 @@ function MainApp({
               </LayerScreen>
             ) : null}
             {editProfileOpen ? (
-              <LayerScreen>
+              <LayerScreen onClose={() => setEditProfileOpen(false)}>
                 <EditProfileScreen
                   userId={userId}
                   onBack={() => setEditProfileOpen(false)}
