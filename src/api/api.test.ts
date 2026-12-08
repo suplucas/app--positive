@@ -1,5 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getFeed, getReview, likeReview, postReview } from './api';
+import {
+  getFeed,
+  getReview,
+  likeReview,
+  postReview,
+  uploadAvatarPhoto,
+  uploadReviewPhoto,
+} from './api';
+import { setAuthToken } from './client';
 
 const okBody = {
   page: 1,
@@ -19,6 +27,74 @@ const okBody = {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  setAuthToken(null);
+});
+
+function stubUpload(blob: Blob, url = 'https://cdn.test/foto.jpg') {
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce({ blob: async () => blob })
+    .mockResolvedValueOnce({ ok: true, json: async () => ({ url }) });
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+}
+
+describe('uploadReviewPhoto', () => {
+  it('lê a uri como Blob e envia multipart com Bearer, sem Accept', async () => {
+    const blob = new Blob(['x'], { type: 'image/jpeg' });
+    const fetchMock = stubUpload(blob);
+    setAuthToken('tok_123');
+
+    const url = await uploadReviewPhoto(
+      'user_1',
+      'file:///tmp/photo.jpg',
+      'http://api.test',
+    );
+
+    expect(url).toBe('https://cdn.test/foto.jpg');
+    expect(fetchMock.mock.calls[0][0]).toBe('file:///tmp/photo.jpg');
+
+    const [path, init] = fetchMock.mock.calls[1];
+    expect(path).toBe('http://api.test/uploads/review-photo');
+    expect(init.method).toBe('POST');
+    expect(init.headers).toMatchObject({
+      'x-user-id': 'user_1',
+      Authorization: 'Bearer tok_123',
+    });
+    expect(init.headers).not.toHaveProperty('Accept');
+    expect(init.body).toBeInstanceOf(FormData);
+    expect(init.body.get('file')).toBeTruthy();
+  });
+
+  it('lança em non-2xx', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce({ blob: async () => new Blob(['x']) })
+        .mockResolvedValueOnce({
+          ok: false,
+          status: 400,
+          json: async () => ({ message: 'arquivo muito grande' }),
+        }),
+    );
+    await expect(
+      uploadReviewPhoto('user_1', 'file:///tmp/a.jpg', 'http://api.test'),
+    ).rejects.toThrow(/arquivo muito grande/);
+  });
+});
+
+describe('uploadAvatarPhoto', () => {
+  it('bate POST /uploads/avatar com o blob', async () => {
+    const fetchMock = stubUpload(new Blob(['x'], { type: 'image/png' }));
+    const url = await uploadAvatarPhoto(
+      'user_1',
+      'file:///tmp/avatar.png',
+      'http://api.test',
+    );
+    expect(url).toBe('https://cdn.test/foto.jpg');
+    expect(fetchMock.mock.calls[1][0]).toBe('http://api.test/uploads/avatar');
+  });
 });
 
 describe('getFeed', () => {

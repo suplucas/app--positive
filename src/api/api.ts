@@ -1,4 +1,4 @@
-import { ApiError, apiBaseUrl, apiFetch } from './client';
+import { ApiError, apiBaseUrl, apiFetch, getAuthToken } from './client';
 import type { FeedResponse, Review } from '../common/types';
 
 export async function getFeed(
@@ -78,7 +78,21 @@ export async function likeReview(
   });
 }
 
-type RNFile = { uri: string; name: string; type: string };
+const MIME_BY_EXT: Record<string, string> = {
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.heic': 'image/heic',
+  '.heif': 'image/heif',
+};
+
+function fileInfo(uri: string): { name: string; mime: string } {
+  const clean = uri.split('?')[0] ?? uri;
+  const dot = clean.lastIndexOf('.');
+  const ext = dot >= 0 ? clean.slice(dot).toLowerCase() : '.jpg';
+  return { name: `photo${ext}`, mime: MIME_BY_EXT[ext] ?? 'image/jpeg' };
+}
 
 export async function uploadReviewPhoto(
   userId: string,
@@ -102,18 +116,42 @@ async function uploadPhoto(
   path: string,
   baseUrl?: string,
 ): Promise<string> {
+  const { name } = fileInfo(uri);
+
+  // O fetch do Expo 58 substitui o global e não aceita a parte
+  // {uri, name, type} do FormData ("Unsupported FormDataPart
+  // implementation"). Lemos o arquivo local como Blob antes de anexar.
+  const blob = await (await fetch(uri)).blob();
   const form = new FormData();
-  const file: RNFile = { uri, name: 'photo.jpg', type: 'image/jpeg' };
-  (form as { append: (name: string, value: unknown) => void }).append(
-    'file',
-    file,
-  );
+  form.append('file', blob, name);
+
+  const bearer = getAuthToken();
   const res = await fetch(`${baseUrl ?? apiBaseUrl()}${path}`, {
     method: 'POST',
-    headers: { 'x-user-id': userId, Accept: 'application/json' },
+    headers: {
+      'x-user-id': userId,
+      ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
+    },
     body: form,
   });
-  if (!res.ok) throw new ApiError(res.status, path);
+  if (!res.ok) {
+    // Mesmo padrão do apiFetch: a message do Nest vira copy de produto.
+    let detail: string | undefined;
+    try {
+      const body = (await res.json()) as { message?: unknown };
+      const msg = body?.message;
+      detail = Array.isArray(msg)
+        ? typeof msg[0] === 'string'
+          ? msg[0]
+          : undefined
+        : typeof msg === 'string'
+          ? msg
+          : undefined;
+    } catch {
+      // sem body JSON
+    }
+    throw new ApiError(res.status, path, detail);
+  }
   const data = (await res.json()) as { url?: unknown };
   if (typeof data?.url !== 'string')
     throw new Error(`POST ${path}: invalid payload`);
