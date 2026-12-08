@@ -128,7 +128,25 @@ describe('SearchScreen (busca global: lugares, avaliações, pessoas)', () => {
     act(() => {
       r.root.findByProps({ testID: `busca-lugar-${lugar.id}` }).props.onPress();
     });
-    expect(onOpenRestaurant).toHaveBeenCalledWith(lugar.id);
+    // O hit vai junto: a tela usa como fallback quando o lugar é OSM e
+    // ainda não está no catálogo.
+    expect(onOpenRestaurant).toHaveBeenCalledWith(lugar.id, lugar);
+  });
+
+  it('lugar OSM: repassa o hit para abrir com fallback', async () => {
+    const osm = { ...lugar, id: 'osm:node/9', source: 'osm' as const };
+    vi.mocked(searchGlobal).mockResolvedValue({
+      places: [osm],
+      reviews: [],
+      users: [],
+    });
+    const { r, onOpenRestaurant } = await render();
+    input(r, 'osm');
+    await flush();
+    act(() => {
+      r.root.findByProps({ testID: `busca-lugar-${osm.id}` }).props.onPress();
+    });
+    expect(onOpenRestaurant).toHaveBeenCalledWith(osm.id, osm);
   });
 
   it('resultado avaliação chama onOpenReview', async () => {

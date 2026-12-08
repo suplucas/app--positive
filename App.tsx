@@ -310,8 +310,8 @@ function MainApp({
           <View style={styles.content}>
             {screen === 'busca' ? (
               <SearchScreen
-                onOpenRestaurant={(cnpj) => {
-                  setOsmPlace(null);
+                onOpenRestaurant={(cnpj, place) => {
+                  setOsmPlace(place && place.source !== 'local' ? place : null);
                   setRestaurantId(cnpj);
                 }}
                 onOpenReview={(reviewId) => {

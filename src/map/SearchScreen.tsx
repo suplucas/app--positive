@@ -33,7 +33,7 @@ export function SearchScreen({
   placesOnly,
   onPick,
 }: {
-  onOpenRestaurant: (cnpj: string) => void;
+  onOpenRestaurant: (cnpj: string, place?: PlaceHit) => void;
   // Resultado review: abre o comment thread / perfil do autor.
   onOpenReview?: (reviewId: string | number) => void;
   // Resultado perfil: abre a página do usuário.
@@ -171,7 +171,7 @@ export function SearchScreen({
                     if (placesOnly && onPick && hit.source === 'local') {
                       onPick({ cnpj: hit.id, nome: hit.nome });
                     } else {
-                      onOpenRestaurant(hit.id);
+                      onOpenRestaurant(hit.id, hit);
                     }
                   }}
                   style={({ pressed }) => [
