@@ -3,6 +3,7 @@ import {
   Animated,
   Easing,
   Pressable,
+  SafeAreaView,
   StyleSheet,
   useWindowDimensions,
   View,
@@ -23,6 +24,7 @@ const styles = StyleSheet.create({
     // desliza da direita: entra 100% fora da tela e para em 0
     borderTopLeftRadius: 0,
   },
+  safe: { flex: 1 },
 });
 
 // Painel deslizante da direita (spec D16): backdrop com fade + conteúdo
@@ -92,7 +94,10 @@ export function SlideOver({
           },
         ]}
       >
-        {children}
+        {/* O overlay é absoluto e ignora o padding do SafeAreaView do
+            App: reaplicamos a safe area aqui para o header não entrar no
+            notch (iPhone) nem sob a status bar. */}
+        <SafeAreaView style={styles.safe}>{children}</SafeAreaView>
       </Animated.View>
     </View>
   );

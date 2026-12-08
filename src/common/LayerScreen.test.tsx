@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { create, type ReactTestRenderer } from 'react-test-renderer';
 import { createElement } from 'react';
-import { Text } from 'react-native';
+import { Text, SafeAreaView } from 'react-native';
 import { LayerScreen } from './LayerScreen';
 
 function render(onClose?: () => void): ReactTestRenderer {
@@ -26,5 +26,10 @@ describe('LayerScreen (camada de sub-tela)', () => {
     const layer = r.root.findByProps({ testID: 'layer-screen' });
     expect(typeof layer.props.onMoveShouldSetResponder).toBe('function');
     expect(typeof layer.props.onResponderRelease).toBe('function');
+  });
+
+  it('reaplica a safe area dentro da camada (notch)', () => {
+    const r = render();
+    expect(r.root.findAllByType(SafeAreaView).length).toBeGreaterThan(0);
   });
 });

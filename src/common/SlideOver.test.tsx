@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { create } from 'react-test-renderer';
 import { createElement } from 'react';
-import { Text } from 'react-native';
+import { Text, SafeAreaView } from 'react-native';
 import { SlideOver } from './SlideOver';
 
 describe('SlideOver (painel que desliza da direita)', () => {
@@ -58,5 +58,17 @@ describe('SlideOver (painel que desliza da direita)', () => {
     const panel = r.root.findByProps({ testID: 'so-panel' });
     expect(typeof panel.props.onMoveShouldSetResponder).toBe('function');
     expect(typeof panel.props.onResponderRelease).toBe('function');
+  });
+
+  it('reaplica a safe area dentro do painel (notch)', () => {
+    const r = create(
+      createElement(SlideOver, {
+        visible: true,
+        onClose: () => {},
+        testID: 'so',
+        children: 'conteúdo',
+      }),
+    );
+    expect(r.root.findAllByType(SafeAreaView).length).toBeGreaterThan(0);
   });
 });

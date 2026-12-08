@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { Animated, Easing, StyleSheet } from 'react-native';
+import { Animated, Easing, SafeAreaView, StyleSheet } from 'react-native';
 import { useTheme } from './theme';
 import { useSwipeDismiss } from './useSwipeDismiss';
 
@@ -11,6 +11,7 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
   },
+  safe: { flex: 1 },
 });
 
 // Camada de sub-tela: absoluto sobre o conteúdo principal, com fade +
@@ -60,7 +61,9 @@ export function LayerScreen({
         },
       ]}
     >
-      {children}
+      {/* Mesmo motivo do SlideOver: overlay absoluto ignora a safe area
+          do App; sem isso o topo da camada entra no notch. */}
+      <SafeAreaView style={styles.safe}>{children}</SafeAreaView>
     </Animated.View>
   );
 }
