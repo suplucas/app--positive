@@ -39,7 +39,7 @@ export function NotificationScreen({
         <Pressable
           testID="notif-voltar"
           onPress={onClose}
-          style={[s.backBtn, { backgroundColor: t.quietBg }]}
+          style={s.backBtn}
           hitSlop={6}
           accessibilityRole="button"
           accessibilityLabel="fechar notificações"

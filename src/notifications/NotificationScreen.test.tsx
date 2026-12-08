@@ -107,6 +107,13 @@ describe('NotificationScreen (painel, spec 8.5)', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it('botão de voltar sem background', async () => {
+    const { r } = await render();
+    const style = r.root.findByProps({ testID: 'notif-voltar' }).props.style;
+    const flat = Array.isArray(style) ? Object.assign({}, ...style) : style;
+    expect(flat.backgroundColor).toBeUndefined();
+  });
+
   it('header mostra a contagem de novas quando há não-lidas', async () => {
     const { r } = await render();
     expect(r.root.findByProps({ testID: 'notif-novas' })).toBeTruthy();
