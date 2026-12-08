@@ -82,6 +82,18 @@ describe('uploadReviewPhoto', () => {
       uploadReviewPhoto('user_1', 'file:///tmp/a.jpg', 'http://api.test'),
     ).rejects.toThrow(/arquivo muito grande/);
   });
+
+  it('força o tipo do blob quando o arquivo vem sem mime (iOS)', async () => {
+    // iOS pode devolver o Blob sem type; o tipo é inferido pela extensão.
+    const fetchMock = stubUpload(new Blob(['x']));
+    await uploadReviewPhoto(
+      'user_1',
+      'file:///tmp/print.png',
+      'http://api.test',
+    );
+    const form = fetchMock.mock.calls[1][1].body as FormData;
+    expect((form.get('file') as Blob).type).toBe('image/png');
+  });
 });
 
 describe('uploadAvatarPhoto', () => {

@@ -116,12 +116,16 @@ async function uploadPhoto(
   path: string,
   baseUrl?: string,
 ): Promise<string> {
-  const { name } = fileInfo(uri);
+  const { name, mime } = fileInfo(uri);
 
   // O fetch do Expo 58 substitui o global e não aceita a parte
   // {uri, name, type} do FormData ("Unsupported FormDataPart
   // implementation"). Lemos o arquivo local como Blob antes de anexar.
-  const blob = await (await fetch(uri)).blob();
+  // No iOS o Blob pode vir sem type; nesse caso forçamos pela extensão,
+  // senão o multipart sai como application/octet-stream.
+  const raw = await (await fetch(uri)).blob();
+  const type = raw.type || mime;
+  const blob = raw.type ? raw : raw.slice(0, raw.size, type);
   const form = new FormData();
   form.append('file', blob, name);
 
